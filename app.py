@@ -8,9 +8,22 @@ st.set_page_config(page_title="Student Group Optimizer", layout="wide")
 
 st.title("🎯 Priority-Based Student Group Optimizer")
 
-st.write("Paste your Excel table below (including headers).")
+# -----------------------------
+# SAMPLE FORMAT PLACEHOLDER
+# -----------------------------
+sample_format = """S. No.\tStudent Name\tCategory\tGender\tFreind1\tFreind2\tFreind3
+1\tS1\tGeneral\tMale\tS32\tS7\tS22
+2\tS2\tEWS\tFemale\tS33\tS8\tS23
+"""
 
-data_text = st.text_area("Paste Excel Table Here", height=250)
+st.markdown("### 📋 Expected Format (Copy directly from Excel)")
+st.caption("⚠ Keep exact column names. Paste full table including header.")
+
+data_text = st.text_area(
+    "Paste Excel Table Below:",
+    value=sample_format,
+    height=250
+)
 
 # -----------------------------
 # USER CONTROLS
@@ -21,11 +34,13 @@ with col1:
     num_groups = st.number_input("Number of Groups", min_value=2, max_value=10, value=5)
 
 with col2:
-    iterations = st.number_input("Optimization Iterations",
-                                 min_value=1000,
-                                 max_value=200000,
-                                 value=50000,
-                                 step=1000)
+    iterations = st.number_input(
+        "Optimization Iterations",
+        min_value=1000,
+        max_value=200000,
+        value=50000,
+        step=1000
+    )
 
 st.markdown("## 🎯 Set Priority (1 = Highest, 3 = Lowest)")
 
@@ -41,16 +56,13 @@ p3 = remaining2[0]
 st.write(f"Priority 3 automatically set to: **{p3}**")
 
 # -----------------------------
-# PARSE DATA
+# FUNCTIONS
 # -----------------------------
 def parse_data(text):
     df = pd.read_csv(StringIO(text), sep="\t")
     df.columns = df.columns.str.strip()
     return df
 
-# -----------------------------
-# BUILD STUDENT DICTIONARY
-# -----------------------------
 def build_student_dict(df):
     student_dict = {}
     for _, row in df.iterrows():
@@ -65,9 +77,6 @@ def build_student_dict(df):
         }
     return student_dict
 
-# -----------------------------
-# CREATE GROUP SIZES
-# -----------------------------
 def create_group_sizes(total_students, num_groups):
     base = total_students // num_groups
     remainder = total_students % num_groups
@@ -91,7 +100,6 @@ def friend_penalty(groups, student_dict):
 def gender_penalty(groups, student_dict):
     total_male = sum(1 for s in student_dict if student_dict[s]["gender"] == "Male")
     male_target = total_male / len(groups)
-
     penalty = 0
     for group in groups:
         male = sum(1 for s in group if student_dict[s]["gender"] == "Male")
@@ -101,29 +109,21 @@ def gender_penalty(groups, student_dict):
 def category_penalty(groups, student_dict):
     total_ews = sum(1 for s in student_dict if student_dict[s]["category"] == "EWS")
     ews_target = total_ews / len(groups)
-
     penalty = 0
     for group in groups:
         ews = sum(1 for s in group if student_dict[s]["category"] == "EWS")
         penalty += abs(ews - ews_target)
     return penalty
 
-# -----------------------------
-# PRIORITY WEIGHTS
-# -----------------------------
 def get_weights():
     weights = {}
-    weights[p1] = 1000   # strictest
+    weights[p1] = 1000
     weights[p2] = 100
     weights[p3] = 10
     return weights
 
-# -----------------------------
-# TOTAL SCORE
-# -----------------------------
 def total_score(groups, student_dict):
     weights = get_weights()
-
     f = friend_penalty(groups, student_dict)
     g = gender_penalty(groups, student_dict)
     c = category_penalty(groups, student_dict)
@@ -131,12 +131,8 @@ def total_score(groups, student_dict):
     score = (f * weights["Friend"] +
              g * weights["Gender"] +
              c * weights["Category"])
-
     return score
 
-# -----------------------------
-# OPTIMIZER
-# -----------------------------
 def optimize(student_dict, num_groups, iterations):
     student_ids = list(student_dict.keys())
     group_sizes = create_group_sizes(len(student_ids), num_groups)
@@ -171,6 +167,13 @@ if st.button("🚀 Optimize Groups"):
     else:
         try:
             df = parse_data(data_text)
+            required_cols = ["Student Name","Category","Gender","Freind1","Freind2","Freind3"]
+
+            for col in required_cols:
+                if col not in df.columns:
+                    st.error(f"Missing column: {col}")
+                    st.stop()
+
             student_dict = build_student_dict(df)
 
             with st.spinner("Optimizing based on your priorities..."):
@@ -190,9 +193,9 @@ if st.button("🚀 Optimize Groups"):
                         gen = student_dict[student]["gender"]
                         st.write(f"{student} ({cat}, {gen})")
 
-            st.markdown("## 📊 Score")
+            st.markdown("## 📊 Final Score")
             st.write("Lower score = better match with priority rules")
-            st.write("Final Score:", score)
+            st.write("Score:", score)
 
         except Exception as e:
             st.error(f"Error: {e}")
